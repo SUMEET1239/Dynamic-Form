@@ -7,23 +7,26 @@ import { FormSchema } from "@/types/form";
 import toast from "react-hot-toast";
 
 type FormValues = {
-  [key: string]: string;
+  [key: string]: any;
 };
-
 interface DynamicFormProps {
   form: FormSchema;
 }
 
 export default function DynamicForm({ form }: DynamicFormProps) {
-  const [submittedData, setSubmittedData] = useState<FormValues | null>(null);
-
   const {
     register,
     handleSubmit,
+    watch,
+    getValues,
     formState: { errors, isSubmitting },
     reset,
-  } = useForm<FormValues>();
+  } = useForm<FormValues>({
+    mode: "onChange",
+    defaultValues: {},
+  });
 
+  console.log(errors);
   const onSubmit = async (data: FormValues) => {
     try {
       await fetch("/api/responses", {
@@ -37,12 +40,11 @@ export default function DynamicForm({ form }: DynamicFormProps) {
         }),
       });
 
-      setSubmittedData(data);
       reset();
 
       toast.success("Response Submitted");
     } catch (error) {
-      toast.error("Submit error:");
+      toast.error((error as Error)?.message || "Submit failed");
     }
   };
 
@@ -63,26 +65,36 @@ export default function DynamicForm({ form }: DynamicFormProps) {
 
         {/* FORM */}
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-          {form.fields?.map((field) => (
-            <div
-              key={field.id}
-              className="flex flex-col gap-2 p-3 rounded-xl hover:bg-gray-50 transition"
-            >
-              <label className="text-sm font-semibold text-gray-800">
-                {field.label}
-                {field.required && <span className="text-red-500 ml-1">*</span>}
-              </label>
+          {form.fields?.map((field) => {
+            const fieldError = (errors as any)?.[field.name];
 
-              <FormField field={field} register={register} />
+            return (
+              <div
+                key={field.id}
+                className="flex flex-col gap-2 p-3 rounded-xl hover:bg-gray-50 transition"
+              >
+                <label className="text-sm font-semibold text-gray-800">
+                  {field.label}
+                  {field.required && (
+                    <span className="text-red-500 ml-1">*</span>
+                  )}
+                </label>
+                {fieldError?.message && (
+                  <p className="text-sm text-red-500 mt-1">
+                    {fieldError.message}
+                  </p>
+                )}
 
-              {/* ERROR */}
-              {errors[field.id] && (
-                <p className="text-red-500 text-xs mt-1">
-                  {String(errors[field.id]?.message)}
-                </p>
-              )}
-            </div>
-          ))}
+                <FormField
+                  field={field}
+                  register={register}
+                  watch={watch}
+                  errors={errors}
+                  getValues={getValues}
+                />
+              </div>
+            );
+          })}
 
           {/* SUBMIT BUTTON */}
           <button

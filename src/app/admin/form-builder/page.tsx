@@ -5,17 +5,13 @@ import DynamicForm from "@/components/form/DynamicForm";
 import { FormField } from "@/types/form";
 import toast from "react-hot-toast";
 
-interface Field {
-  id: string;
-  name: string;
-  label: string;
-  type: FormField["type"];
-  required?: boolean;
-  placeholder?: string;
-  options?: string[];
-}
+type Field = FormField;
 
 export default function FormBuilderPage() {
+  const [optionInput, setOptionInput] = useState("");
+  const [optionList, setOptionList] = useState<string[]>([]);
+  const [optionSource, setOptionSource] = useState<"static" | "api">("static");
+  const [optionsApi, setOptionsApi] = useState("");
   const [fields, setFields] = useState<Field[]>([]);
   const [formTitle, setFormTitle] = useState("My Dynamic Form");
 
@@ -28,6 +24,10 @@ export default function FormBuilderPage() {
   const [type, setType] = useState<Field["type"]>("text");
   const [required, setRequired] = useState(false);
   const [options, setOptions] = useState("");
+  const [minLength, setMinLength] = useState("");
+  const [maxLength, setMaxLength] = useState("");
+  const [min, setMin] = useState("");
+  const [max, setMax] = useState("");
 
   const resetForm = () => {
     setFieldName("");
@@ -37,24 +37,40 @@ export default function FormBuilderPage() {
     setRequired(false);
     setOptions("");
     setEditingId(null);
+    setOptionSource("static");
+    setOptionsApi("");
+    setOptionInput("");
+    setOptionList([]);
+    setMinLength("");
+    setMaxLength("");
+
+    setMin("");
+    setMax("");
   };
 
   const addField = () => {
     if (!label.trim() || !fieldName.trim()) return;
 
-    const fieldData: Field = {
+    const fieldData: FormField = {
       id: editingId || crypto.randomUUID(),
       name: fieldName,
+      minLength: minLength ? Number(minLength) : undefined,
+      maxLength: maxLength ? Number(maxLength) : undefined,
+
+      min: min ? Number(min) : undefined,
+      max: max ? Number(max) : undefined,
       label,
       type,
       required,
       placeholder,
+
+      optionSource,
+
+      optionsApi,
+
       options:
         type === "select" || type === "radio" || type === "checkbox"
-          ? options
-              .split(",")
-              .map((o) => o.trim())
-              .filter(Boolean)
+          ? optionList
           : [],
     };
 
@@ -71,12 +87,19 @@ export default function FormBuilderPage() {
 
   const editField = (field: Field) => {
     setEditingId(field.id);
-    setFieldName(field.name);
+    setFieldName(field.name || "");
     setLabel(field.label);
     setPlaceholder(field.placeholder || "");
     setType(field.type);
     setRequired(field.required || false);
     setOptions(field.options?.join(", ") || "");
+    setOptionSource(field.optionSource || "static");
+    setOptionsApi(field.optionsApi || "");
+    setOptionList(field.options || []);
+    setMinLength(field.minLength?.toString() || "");
+    setMaxLength(field.maxLength?.toString() || "");
+    setMin(field.min?.toString() || "");
+    setMax(field.max?.toString() || "");
   };
   const deleteField = (id: string) => {
     setFields((prev) => prev.filter((field) => field.id !== id));
@@ -115,6 +138,38 @@ export default function FormBuilderPage() {
       setFields(parsed.fields);
     }
   }, []);
+
+  const fetchOptions = async () => {
+    const res = await fetch(optionsApi);
+    const data = await res.json();
+
+    const formatted = data.map((item: any) => item.name);
+    setOptionList(formatted);
+  };
+
+  useEffect(() => {
+    const fetchOptions = async () => {
+      if (optionSource !== "api" || !optionsApi) return;
+
+      try {
+        const res = await fetch(optionsApi);
+        const data = await res.json();
+
+        console.log("API DATA:", data); // 👈 IMPORTANT
+
+        const formatted = data.map((item: any) => item.name);
+
+        console.log("FORMATTED:", formatted); // 👈 IMPORTANT
+
+        setOptionList(formatted);
+      } catch (err) {
+        console.log("API ERROR:", err);
+      }
+    };
+
+    fetchOptions();
+  }, [optionsApi, optionSource]);
+
   return (
     <div className="min-h-screen bg-gray-100 p-6">
       <div className="grid md:grid-cols-2 gap-8">
@@ -175,14 +230,146 @@ export default function FormBuilderPage() {
               <option value="url">URL</option>
             </select>
 
-            {(type === "select" || type === "radio" || type === "checkbox") && (
+            {["text", "email", "phone", "password", "textarea"].includes(
+              type,
+            ) && (
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="number"
+                  placeholder="Min Length"
+                  value={minLength}
+                  onChange={(e) => setMinLength(e.target.value)}
+                  className="border p-2 rounded text-black"
+                />
+
+                <input
+                  type="number"
+                  placeholder="Max Length"
+                  value={maxLength}
+                  onChange={(e) => setMaxLength(e.target.value)}
+                  className="border p-2 rounded text-black"
+                />
+              </div>
+            )}
+
+            {type === "number" && (
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="number"
+                  placeholder="Min Value"
+                  value={min}
+                  onChange={(e) => setMin(e.target.value)}
+                  className="border p-2 rounded text-black"
+                />
+
+                <input
+                  type="number"
+                  placeholder="Max Value"
+                  value={max}
+                  onChange={(e) => setMax(e.target.value)}
+                  className="border p-2 rounded text-black"
+                />
+              </div>
+            )}
+
+            {(type === "radio" || type === "checkbox") && (
               <input
                 type="text"
                 placeholder="India, USA, UK"
                 value={options}
                 onChange={(e) => setOptions(e.target.value)}
-                className="w-full border p-2 rounded"
+                className="w-full border p-2 rounded text-black"
               />
+            )}
+
+            {/* 👇 ADD THIS HERE */}
+            {type === "select" && (
+              <div className="flex gap-4 items-center">
+                <label className="text-black font-medium">
+                  Options Source:
+                </label>
+
+                <select
+                  value={optionSource}
+                  onChange={(e) =>
+                    setOptionSource(e.target.value as "static" | "api")
+                  }
+                  className="border p-2 rounded text-black"
+                >
+                  <option value="static">Static</option>
+                  <option value="api">API</option>
+                </select>
+              </div>
+            )}
+
+            {type === "select" && optionSource === "static" && (
+              <div className="space-y-3">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={optionInput}
+                    onChange={(e) => setOptionInput(e.target.value)}
+                    placeholder="Enter option"
+                    className="flex-1 border p-2 rounded text-black"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!optionInput.trim()) return;
+
+                      setOptionList((prev) => [...prev, optionInput.trim()]);
+                      setOptionInput("");
+                    }}
+                    className="bg-blue-500 text-white px-4 py-2 rounded"
+                  >
+                    Add
+                  </button>
+                </div>
+
+                {/* Preview Options */}
+                <div className="flex flex-wrap gap-2">
+                  {optionList.map((item, index) => (
+                    <div
+                      key={index}
+                      className="flex items-center gap-2 bg-gray-100 px-3 py-1 rounded"
+                    >
+                      <span className="text-black">{item}</span>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOptionList((prev) =>
+                            prev.filter((_, i) => i !== index),
+                          )
+                        }
+                        className="text-red-500"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {type === "select" && optionSource === "api" && (
+              <div className="flex gap-2 items-center">
+                <input
+                  type="text"
+                  placeholder="https://api.example.com/options"
+                  value={optionsApi}
+                  onChange={(e) => setOptionsApi(e.target.value)}
+                  className="w-full border p-2 rounded text-black"
+                />
+                <button
+                  type="button"
+                  onClick={fetchOptions}
+                  className="bg-blue-500 text-white px-3 py-2 rounded"
+                >
+                  Load Options
+                </button>
+              </div>
             )}
 
             <label className="flex items-center gap-2">
@@ -244,8 +431,6 @@ export default function FormBuilderPage() {
 
         {/* Live Preview */}
         <div className="bg-white p-6 rounded-lg shadow">
-          <h2 className="text-2xl text-black font-bold mb-4">{formTitle}</h2>
-
           <DynamicForm
             form={{
               _id: "preview-form",

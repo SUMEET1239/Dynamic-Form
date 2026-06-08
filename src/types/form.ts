@@ -2,11 +2,14 @@ export interface FormField {
   id: string;
 
   // API submission key
-  name?: string;
+  name: string;
 
   label: string;
 
+  matchField?: string;
+
   type:
+    | ""
     | "text"
     | "email"
     | "number"
@@ -25,48 +28,87 @@ export interface FormField {
 
   placeholder?: string;
 
-  // Static dropdown/radio options
+  // =========================
+  // OPTIONS CONFIG
+  // =========================
+
+  // Static | API
+  optionSource?: "static" | "api";
+
+  // Static options
   options?: string[];
 
-  // Dynamic dropdown options API
+  // Dynamic options API
   optionsApi?: string;
+
+  // API response mapping
+  optionLabelKey?: string;
+  optionValueKey?: string;
+
+  // Multiple selection
+  multiple?: boolean;
+
+  // =========================
+  // DEFAULTS & HELPERS
+  // =========================
 
   defaultValue?: string;
 
   helpText?: string;
 
-  // Text validation
+  // =========================
+  // TEXT VALIDATION
+  // =========================
+
   minLength?: number;
+
   maxLength?: number;
 
-  // Number validation
-  min?: number;
-  max?: number;
-
-  // Regex validation
   pattern?: string;
 
-  // Multi-select dropdown
-  multiple?: boolean;
+  // =========================
+  // NUMBER VALIDATION
+  // =========================
 
-  // Date validation
+  min?: number;
+
+  max?: number;
+
+  // =========================
+  // DATE VALIDATION
+  // =========================
+
   minDate?: string;
+
   maxDate?: string;
 
-  // File validation
+  // =========================
+  // FILE VALIDATION
+  // =========================
+
   allowedFileTypes?: string[];
+
   maxFileSize?: number; // MB
 
-  // Layout
+  // =========================
+  // LAYOUT
+  // =========================
+
   width?: "full" | "half" | "third";
 
-  // Conditional field rendering
+  // =========================
+  // CONDITIONAL FIELDS
+  // =========================
+
   showWhen?: {
     fieldId: string;
     value: string | number | boolean;
   };
 
-  // Field ordering
+  // =========================
+  // FIELD ORDERING
+  // =========================
+
   order?: number;
 }
 
